@@ -25,7 +25,57 @@ export async function intake(page) {
   return { before, available: before + 600, occupied, covered };
 }
 
-export const scenarioMap = Object.freeze({ working: workingDay, previous: previousDay, intake });
+// 窄屏移动端交接日更正：先使双方各持有效凭证，再登记两个错归时段，
+// 办理第一步后重新打开页面，确认已核实与待处理范围可辨，再办结第二步。
+export async function handoff(page) {
+  // MILL 当前计量为 rev2，先重签使其成为有效凭证（DATA 在合成资料中已持有效凭证）。
+  const preview = await showView(page, 'preview');
+  await preview.getByLabel('签发说明').fill('交接日前重签');
+  await preview.getByRole('button', { name: '确认签发' }).click();
+  await page.locator('#status [data-state="current"]').waitFor();
+
+  const desk = await showView(page, 'handoff');
+  await desk.getByLabel('交接编号', { exact: true }).fill('MOBILE-HAND');
+  await desk.locator('select[name="from"]').selectOption('MILL');
+  await desk.getByLabel(/^错归时段/).fill('10:12 14:6');
+  await desk.getByLabel('交接核实凭据').fill('MOBILE-DOC');
+  await desk.getByLabel('交接说明').fill('移动端交接核实');
+  await desk.getByRole('button', { name: '登记交接事由' }).click();
+  await page.getByRole('status').filter({ hasText: '已登记交接事由 MOBILE-HAND' }).waitFor();
+
+  const job = page.locator('.handoff-job[data-handoff="MOBILE-HAND"]');
+  await job.locator('[data-pending="2"]').waitFor();
+  const first = job.locator('.handoff-step[data-step="1"]');
+  await first.getByLabel('交接办理说明').fill('移动端步骤一');
+  await first.getByRole('button', { name: '确认本步骤交接' }).click();
+  await page.getByRole('status').filter({ hasText: /步骤 1 已办结/ }).waitFor();
+  await job.locator('.handoff-step[data-step="1"][data-status="applied"]').waitFor();
+
+  // 第二次打开同一事由（另一位经办接续）：已核实与待处理范围应清晰可辨。
+  await page.reload({ waitUntil: 'load' });
+  await page.locator('#summary[aria-busy="false"]').waitFor();
+  const reopenedDesk = await showView(page, 'handoff');
+  const reopened = reopenedDesk.locator('.handoff-job[data-handoff="MOBILE-HAND"]');
+  await reopened.locator('[data-pending="1"]').waitFor();
+  assert.equal(await reopened.locator('.handoff-step[data-status="applied"]').count(), 1);
+  assert.equal(await reopened.locator('.handoff-step[data-status="pending"]').count(), 1);
+  await reopened.getByText('查看双方凭证沿革与当时各自用量').click();
+  const evidence = await reopened.getByRole('region', { name: '凭证沿革与交接标记' })
+    .locator('tbody tr').count();
+  assert.ok(evidence >= 4);
+
+  const second = reopened.locator('.handoff-step[data-step="2"]');
+  await second.getByLabel('交接办理说明').fill('移动端步骤二');
+  await second.getByRole('button', { name: '确认本步骤交接' }).click();
+  await page.getByRole('status').filter({ hasText: /已办结/ }).waitFor();
+  await reopened.locator('[data-pending="0"]').waitFor();
+  assert.equal(await reopened.getAttribute('data-job-status'), 'applied');
+  return { evidence, finalStatus: 'applied' };
+}
+
+export const scenarioMap = Object.freeze({
+  working: workingDay, previous: previousDay, intake, handoff,
+});
 
 export function oops(error) {
   console.error(error);

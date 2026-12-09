@@ -5,7 +5,7 @@ import { validateLedger } from './validate.js';
 import { code, demand } from '../meters/rules.js';
 
 export function emptyLedger() {
-  return { schema: 1, sequence: 0, readings: {}, lots: {}, certificates: {}, operations: {} };
+  return { schema: 1, sequence: 0, readings: {}, lots: {}, certificates: {}, handoffs: {}, operations: {} };
 }
 
 function stable(value) {

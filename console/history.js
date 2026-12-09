@@ -21,16 +21,25 @@ export async function render({ read, write, report }) {
     const allocations = table(['小时', '采购凭证', '核证电量'], packet.allocations.map(row => [
       hourLabel(row.hour), row.lot, kwh(row.kwh),
     ]), '凭证分时份额');
+    const correction = packet.correction
+      ? paragraph('交接日更正 · 事由 ' + packet.correction.handoff + ' · 步骤 ' + packet.correction.step +
+        ' · ' + (packet.correction.kind === 'withdraw' ? '交接撤回' : '交接重签'),
+        { 'data-correction': packet.correction.handoff })
+      : null;
     return [
       paragraph('第 ' + version + ' 版 · ' + states[state] + ' · 冻结计量凭据 ' + packet.reading.document,
         { 'data-certificate-version': version }),
       paragraph(packet.note),
+      correction,
       allocations,
-    ];
+    ].filter(Boolean);
   });
 
-  const history = table(['版本', '办理', '计量版本', '核证量', '记录时间', '查阅'], records.map(row => [
-    row.version, row.status === 'issued' ? '签发' : '撤回', row.reading, kwh(row.covered), row.at,
+  const history = table(['版本', '办理', '计量版本', '核证量', '交接标记', '记录时间', '查阅'], records.map(row => [
+    row.version, row.status === 'issued' ? '签发' : '撤回', row.reading, kwh(row.covered),
+    row.correction ? ('交接' + row.correction.step + ' ' +
+      (row.correction.kind === 'withdraw' ? '撤回' : '重签')) : '—',
+    row.at,
     button('详情', describe(row.version), { 'aria-label': '查看第 ' + row.version + ' 版' }),
   ]), '核证沿革');
 

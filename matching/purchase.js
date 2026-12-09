@@ -21,7 +21,8 @@ export function lotsFor(data,park,day) {
 }
 
 export function latestByAccount(data,day) {
-  return Object.values(data.certificates).map(stack=>stack.at(-1)).filter(row=>row.day===day);
+  return Object.values(data.certificates).map(stack=>stack.at(-1))
+    .filter(row=>row.day===day&&row.status==='issued');
 }
 
 export function availability(data,park,day,exclude) {

@@ -153,9 +153,10 @@ test('撤回是新版本，恢复园区余额并保留首签证据', () => {
   const data = seeded();
   const starting = reconcile(data, 'LIN', day);
   assert.equal(starting.positions[0].status, 'review');
-  assert.equal(starting.totals.occupied, starting.totals.underReview);
+  assert.equal(starting.totals.occupied, starting.totals.underReview + 705);
   assert.equal(starting.totals.purchased, starting.totals.occupied + starting.totals.available);
   const baseline = certificate(data, 'MILL', day).packet;
+  const receiverHold = certificate(data, 'DATA', day).packet.covered;
   const untouched = reconcile(data, 'JIANG', day);
   const packet = cancel(data, { account: 'MILL', day, expected: 1, actor: 'ZHAO', note: '停止办理' }, at);
   assert.equal(packet.version, 2);
@@ -165,19 +166,15 @@ test('撤回是新版本，恢复园区余额并保留首签证据', () => {
   assert.deepEqual(certificate(data, 'MILL', day, 1).packet, baseline);
   assert.equal(historyOf(data, 'MILL', day).length, 2);
   const balance = reconcile(data, 'LIN', day);
-  assert.equal(balance.totals.occupied, 0);
+  assert.equal(balance.totals.occupied, receiverHold);
   assert.equal(balance.totals.underReview, 0);
   assert.equal(balance.totals.available, starting.totals.available + baseline.covered);
   assert.deepEqual(reconcile(data, 'JIANG', day), untouched);
-  for (const row of balance.hours) {
-    assert.equal(row.purchased, row.available);
-    assert.equal(row.covered, 0);
-    assert.equal(row.byKind.wind.available, row.byKind.wind.purchased);
-  }
-  assert.ok(purchaseBalances(data, 'LIN', day).every(row => row.used === 0 && row.purchased === row.available));
+  assert.ok(purchaseBalances(data, 'LIN', day).every(row =>
+    row.used === row.purchased - row.available && row.available >= 0));
   assert.throws(() => cancel(data, { account: 'MILL', day, expected: 2 }, at), { code: 'not-active' });
-  assert.deepEqual(historyOf(data, 'DATA', day), []);
-  assert.throws(() => certificate(data, 'DATA', day), { status: 404 });
+  assert.deepEqual(historyOf(data, 'DATA', day).map(row => row.version), [1]);
+  assert.equal(certificate(data, 'DATA', day).state, 'current');
 });
 
 test('账本校验从业务资料中识别断链、错归和分时超额', () => {

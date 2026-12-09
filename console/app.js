@@ -7,6 +7,7 @@ const views = {
   purchase: () => import('./purchase.js'),
   history: () => import('./history.js'),
   trace: () => import('./trace.js'),
+  handoff: () => import('./handoff.js'),
 };
 
 const form = document.querySelector('#scope');
@@ -96,7 +97,7 @@ function refresh() {
   const selectedView = active;
   pane.setAttribute('aria-busy', 'true');
   views[selectedView]().then(module => module.render({
-    catalog, scope, read: scopedRead, write: scopedWrite, report: showError, signal,
+    catalog, scope, read: scopedRead, write: scopedWrite, report: showError, signal, refresh,
   })).then(content => {
     if (!isCurrent()) return;
     pane.replaceChildren(...content);

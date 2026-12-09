@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from './build.js';
 import { observe, openChromium } from './profile.js';
 import { start } from '../server.js';
+import { handoff } from './routes.js';
 
 export async function showView(page, name) {
   await page.locator('button[data-view="' + name + '"]').click();
@@ -86,6 +87,7 @@ export async function acceptance() {
   const split = await runProfile({ mode: 'split', profile: 'desk', scenario: workingDay });
   const full = await runProfile({ mode: 'full', profile: 'desk', scenario: workingDay });
   const constrained = await runProfile({ mode: 'split', profile: 'constrained', scenario: previousDay });
+  const handoffRun = await runProfile({ mode: 'split', profile: 'constrained', scenario: handoff });
   assert.match(split.initialState, /待复核/);
   assert.deepEqual(split.business, full.business);
   assert.ok(split.initial.encodedBodyBytes < full.initial.encodedBodyBytes);
@@ -95,7 +97,12 @@ export async function acceptance() {
   assert.ok(constrained.initial.encodedBodyBytes > 0);
   assert.ok(constrained.interaction.encodedBodyBytes > 0);
   assert.ok(constrained.marks['desk:trace:ready'] > constrained.marks['desk:shell:bound']);
-  return { split, full, constrained };
+  // 交接工作区是独立懒加载块：冷启动入口不被撑大，移动端走到可填写来件累计脚本不超过 12 KiB。
+  assert.ok(handoffRun.initial.encodedBodyBytes <= 12 * 1024);
+  assert.ok(handoffRun.interaction.paths.some(path => path.includes('handoff')));
+  assert.equal(handoffRun.business.finalStatus, 'applied');
+  assert.ok(handoffRun.business.evidence >= 4);
+  return { split, full, constrained, handoff: handoffRun };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

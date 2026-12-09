@@ -4,6 +4,9 @@ import { purchaseBalances, registerLot } from '../matching/purchase.js';
 import { reconcile } from '../matching/reconcile.js';
 import { currentPlan } from '../matching/allocate.js';
 import { cancel, certificate, compare, historyOf, issue } from '../attest/certificates.js';
+import {
+  applyHandoff, handoffDetail, handoffPreview, listHandoffs, openHandoff,
+} from '../attest/handoff.js';
 import { sampleDay, samplePreviousDay } from './sample.js';
 
 const limit = 64 * 1024;
@@ -52,13 +55,18 @@ const reads = {
   '/api/certificate-history': (data, q) => historyOf(data, q.account, q.day),
   '/api/certificate': (data, q, params) => certificate(data, q.account, q.day, optionalInt(params, 'version')),
   '/api/compare': (data, q, params) => compare(data, q.account, q.day, optionalInt(params, 'first'), optionalInt(params, 'last')),
+  '/api/handoffs': (data, q) => listHandoffs(data, q.day),
+  '/api/handoff': (data, q) => handoffDetail(data, q.id),
+  '/api/handoff-preview': (data, q) => handoffPreview(data, q.id),
 };
 
 const writes = {
-  '/api/readings': ['meter', acceptReading],
-  '/api/purchases': ['purchase', registerLot],
-  '/api/certificate': ['certifier', issue],
-  '/api/cancel': ['certifier', cancel],
+  '/api/readings': ['meter', acceptReading, true],
+  '/api/purchases': ['purchase', registerLot, true],
+  '/api/certificate': ['certifier', issue, true],
+  '/api/cancel': ['certifier', cancel, true],
+  '/api/handoffs': ['certifier', openHandoff, true],
+  '/api/handoff-step': ['certifier', applyHandoff, false],
 };
 
 export function sendJson(response, status, value) {
@@ -78,11 +86,11 @@ export async function serveApi(request, response, url, ledger) {
     return sendJson(response, 200, ledger.read(data => reads[path](data, query, url.searchParams)));
   }
   if (request.method === 'POST' && Object.hasOwn(writes, path)) {
-    const [duty, apply] = writes[path];
+    const [duty, apply, dayRequired] = writes[path];
     const body = await input(request);
     role(body.actor, duty);
     code(body.operation, '办理编号');
-    date(body.day);
+    if (dayRequired) date(body.day);
     const receipt = await ledger.write(path, body, (state, at) => apply(state, body, at));
     return sendJson(response, receipt.replayed ? 200 : 201, receipt);
   }

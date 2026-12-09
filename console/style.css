@@ -159,6 +159,31 @@ form.edit {
   gap: .8rem;
 }
 
+.handoff-job {
+  border: 1px solid var(--edge);
+  border-radius: .5rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  background: #f7faf6;
+}
+
+.handoff-step {
+  border-left: 4px solid var(--edge);
+  padding: .6rem .8rem;
+  margin-block: .7rem;
+  background: var(--paper);
+  border-radius: .25rem;
+}
+
+.handoff-step[data-status="applied"] {
+  border-left-color: #2e7d5b;
+  background: #eef7f0;
+}
+
+.handoff-step[data-status="pending"] {
+  border-left-color: #ad6213;
+}
+
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

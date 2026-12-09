@@ -1,11 +1,13 @@
 import { customers,date,count,demand,from,note,sum } from '../meters/rules.js';
 import { readingOf } from '../meters/readings.js';
 import { currentPlan } from '../matching/allocate.js';
+import { assertNoOpenHandoff } from './handoff.js';
 
 const identity=(account,day)=>account+'/'+day;
 
 export function issue(data,input,at) {
   const plan=currentPlan(data,input.account,input.day,input.kind === '' ? null : input.kind ?? null);
+  assertNoOpenHandoff(data,plan.account,plan.day);
   demand(count(input.expected,'最新凭证版',0,99999)===plan.certificateVersion,
     'certificate-moved','已有新的正式凭证',409);
   demand(input.fingerprint===plan.fingerprint,'plan-moved','计量或可覆盖份额已变，请重新核对',409);
@@ -60,7 +62,7 @@ export function historyOf(data,account,day) {
   date(day);
   return (data.certificates[identity(account,day)]??[]).slice().reverse().map(row=>({
     version:row.version,status:row.status,covered:row.covered,total:row.total,at:row.at,note:row.note,
-    reading:row.reading.revision,
+    reading:row.reading.revision,kind:row.kind,correction:row.correction??null,
   }));
 }
 

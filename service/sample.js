@@ -39,7 +39,7 @@ export function loadSample(data) {
     ]) {
       registerLot(data, { ...lot, day }, importedAt);
     }
-    for (const account of (prior ? ['MILL', 'DATA', 'COLD'] : ['MILL'])) {
+    for (const account of (prior ? ['MILL', 'DATA', 'COLD'] : ['MILL', 'DATA'])) {
       const plan = currentPlan(data, account, day);
       issue(data, { account, day, expected: 0, fingerprint: plan.fingerprint, actor: 'ZHAO',
         note: '首版分时核证' }, importedAt);
